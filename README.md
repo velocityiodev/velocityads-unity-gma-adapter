@@ -16,7 +16,7 @@ This Unity package adds the Velocity Ads custom event adapters for Google Mobile
 |---|---|
 | Unity | 6000.3 (Unity 6.3 LTS) or later |
 | Google Mobile Ads Unity plugin | 11.7.0 or later, with its iOS SDK installed through Swift Package Manager (the plugin's default) |
-| External Dependency Manager | Unity's `com.unity.external-dependency-manager` 2.2.0 or later. Unity 6000.3.30f1 and later install at least 2.2.0 with the Google Mobile Ads plugin |
+| External Dependency Manager | Unity's `com.unity.external-dependency-manager` 2.2.0 or later for iOS builds. Installed from OpenUPM, the Google Mobile Ads plugin brings 2.2.0 or later on Unity 6000.3.30f1 and later. Google's `.unitypackage` installs the version it pins (2.1.1 for plugin 11.7.0), so update it before building for iOS (see iOS setup) |
 | Android | API 25 (Unity 6.3's minimum), with a main Gradle template (`Assets/Plugins/Android/mainTemplate.gradle`). The External Dependency Manager creates one if the project has none |
 | iOS | iOS 15.0, and Xcode with Swift Package Manager |
 
@@ -63,8 +63,9 @@ If the template still does not declare the adapter when the build starts, the bu
 
 ### iOS setup
 
-1. Open **Edit > Project Settings > External Dependency Manager > iOS Resolver** and check that **Swift Package Manager Integration** is on (the default). No pods are needed, so turn off **Podfile Generation**, set **Cocoapods Integration** to **None**, and turn off **Auto Install Cocoapod Tools in Editor**. With the defaults, the resolver runs CocoaPods on every iOS build, and the build fails on a Mac without CocoaPods.
-2. Build for iOS.
+1. In **Window > Package Manager**, check that **External Dependency Manager** is 2.2.0 or later, and update it if not. If you installed the Google Mobile Ads plugin from Google's `.unitypackage`, it installs an older version (2.1.1 for plugin 11.7.0). The plugin sets its own version again when you install a plugin update that needs a different one, so check again after each Google Mobile Ads update.
+2. Open **Edit > Project Settings > External Dependency Manager > iOS Resolver** and check that **Swift Package Manager Integration** is on (the default). No pods are needed, so turn off **Podfile Generation**, set **Cocoapods Integration** to **None**, and turn off **Auto Install Cocoapod Tools in Editor**. With the defaults, the resolver runs CocoaPods on every iOS build, and the build fails on a Mac without CocoaPods.
+3. Build for iOS.
 
 When you build for iOS, the package does the following:
 
@@ -101,7 +102,7 @@ The adapter initializes the Velocity Ads SDK when Google Mobile Ads initializes 
 |---|---|
 | The Android build stops with "mainTemplate.gradle does not declare io.velocity:gma-mediation" | Turn on **Custom Main Gradle Template** in **Project Settings > Player > Android > Publishing Settings**, run **Force Resolve**, and check the Console for resolver errors. |
 | The iOS build logs "Failed to install CocoaPods for the current user" or a `pod install` error | Set the iOS Resolver settings as in iOS setup: **Cocoapods Integration** to **None** and **Auto Install Cocoapod Tools in Editor** off. If the project also uses AppLovin MAX, adding Google Mobile Ads switches the project to Unity's External Dependency Manager, which resets these two settings to their defaults, so check them again after installing the plugin. |
-| The iOS build stops with "iOS builds need Unity's External Dependency Manager … 2.2.0 or later" | Update **External Dependency Manager** in **Window > Package Manager**. Older versions do not embed the Velocity Ads SDK framework, so the app cannot launch. |
+| The iOS build stops with "iOS builds need Unity's External Dependency Manager … 2.2.0 or later" | Update **External Dependency Manager** in **Window > Package Manager**. Older versions do not embed the Velocity Ads SDK framework, so the app cannot launch. Google's `.unitypackage` installs an older version, on first import and again with plugin updates that need a different one. |
 | The iOS build stops with "does not reference the Velocity Ads GMA adapter's Swift package" | Turn on **Swift Package Manager Integration** (see iOS setup), then check the Console for resolver errors. |
 | Unity warns about duplicate assets or GUIDs | The package is installed twice. Keep either `Assets/VelocityAdsGmaAdapter/` or the Package Manager entry, not both. |
 | Ad Inspector does not show Velocity Ads, or the `MobileAds.Initialize` status map does not list the adapter | Check the class names in the AdMob custom event. On Android, check that `io.velocity:gma-mediation` appears in `Assets/Plugins/Android/mainTemplate.gradle` after **Force Resolve**. |
