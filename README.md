@@ -18,7 +18,7 @@ This Unity package adds the Velocity Ads custom event adapters for Google Mobile
 | Google Mobile Ads Unity plugin | 11.7.0 or later, with its iOS SDK installed through Swift Package Manager (the plugin's default) |
 | External Dependency Manager | Unity's `com.unity.external-dependency-manager` 2.2.0 or later for iOS builds. Installed from OpenUPM, the Google Mobile Ads plugin brings 2.2.0 or later on Unity 6000.3.30f1 and later. Google's `.unitypackage` installs the version it pins (2.1.1 for plugin 11.7.0), so update it before building for iOS (see iOS setup) |
 | Android | API 25 (Unity 6.3's minimum), with a main Gradle template (`Assets/Plugins/Android/mainTemplate.gradle`). The External Dependency Manager creates one if the project has none |
-| iOS | iOS 15.0, and Xcode with Swift Package Manager |
+| iOS | iOS 15.0, built with Xcode 26.0 or later |
 
 CocoaPods is not supported. The Velocity Ads iOS adapter is published through Swift Package Manager only.
 
