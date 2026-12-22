@@ -1,0 +1,21 @@
+{
+  "name": "io.velocity.ads.gma-adapter",
+  "version": "140000.0.0",
+  "displayName": "Velocity Ads Google Mobile Ads Adapter",
+  "description": "Adds the Velocity Ads custom event adapters for Google Mobile Ads (AdMob) mediation to Android and iOS builds. You keep using the Google Mobile Ads Unity API.",
+  "unity": "6000.3",
+  "author": {
+    "name": "Velocity",
+    "url": "https://velocity.io"
+  },
+  "documentationUrl": "https://github.com/velocityiodev/velocityads-unity-gma-adapter#readme",
+  "changelogUrl": "https://github.com/velocityiodev/velocityads-unity-gma-adapter/blob/main/CHANGELOG.md",
+  "licensesUrl": "https://github.com/velocityiodev/velocityads-unity-gma-adapter/blob/main/LICENSE",
+  "keywords": [
+    "admob",
+    "ads",
+    "google-mobile-ads",
+    "mediation",
+    "velocity"
+  ]
+}

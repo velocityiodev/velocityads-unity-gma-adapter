@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Native dependencies of the Velocity Ads Google Mobile Ads adapter, resolved by the
+  External Dependency Manager that the Google Mobile Ads Unity plugin brings.
+  Android: Gradle template mode. iOS: Swift Package Manager.
+-->
+<dependencies>
+  <androidPackages>
+    <androidPackage spec="io.velocity:gma-mediation:[0.14.0.0]">
+      <repositories>
+        <repository>https://repo.maven.apache.org/maven2</repository>
+      </repositories>
+    </androidPackage>
+  </androidPackages>
+  <remoteSwiftPackages>
+    <!-- iOS adapter 0.14.0.0. Swift Package Manager accepts 3 segments, so the tag is encoded. -->
+    <remoteSwiftPackage url="https://github.com/velocityiodev/velocityads-ios-gma-adapter.git" version="140000.0.0">
+      <!-- Default target (UnityFramework), where the Google Mobile Ads plugin links GoogleMobileAds.
+           "Main" would link a second copy of GoogleMobileAds into the app. -->
+      <swiftPackage name="VelocityAdsGmaAdapter" />
+    </remoteSwiftPackage>
+  </remoteSwiftPackages>
+</dependencies>
