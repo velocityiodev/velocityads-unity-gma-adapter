@@ -2,6 +2,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.RegularExpressions;
+using System.Xml;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -19,6 +21,7 @@ namespace VelocityAds.GmaAdapter.Editor
         private const string AdapterPackageUrl = "github.com/velocityiodev/velocityads-ios-gma-adapter";
         private const string DependencyManagerPackage = "com.unity.external-dependency-manager";
         private const string LogPrefix = "[Velocity Ads GMA Adapter] ";
+        private const string DependenciesFile = "VelocityAdsGmaDependencies.xml";
 
         // The adapter is linked into UnityFramework, next to Google Mobile Ads. The Velocity Ads SDK it
         // depends on is a dynamic framework, and version 2.2.0 is the first External Dependency Manager
@@ -55,8 +58,70 @@ namespace VelocityAds.GmaAdapter.Editor
             if (report.summary.platform != BuildTarget.iOS) return;
 
             var buildPath = report.summary.outputPath;
+            AlignAdapterPackageVersions(buildPath);
             CheckAdapterPackage(buildPath);
             AddAdNetworkIds(Path.Combine(buildPath, "Info.plist"));
+        }
+
+        // The dependency manager adds the adapter's Swift package to the Xcode project on every export
+        // and never removes it. After a package update exported with Append, the project would pin the
+        // older and the newer adapter version at once, and Xcode cannot resolve that ("root depends on
+        // ... 130000.0.0 and ... 140000.0.0"). Every reference is set to the version the package pins,
+        // as on an Append export without an update, which Xcode builds.
+        private static void AlignAdapterPackageVersions(string buildPath)
+        {
+            var version = PinnedAdapterPackageVersion();
+            if (version == null) return;
+
+            var projectPath = PBXProject.GetPBXProjectPath(buildPath);
+            var text = File.ReadAllText(projectPath);
+            var references = new Regex(
+                @"(isa = XCRemoteSwiftPackageReference;\s*repositoryURL = ""?[^"";]*" + Regex.Escape(AdapterPackageUrl) +
+                @"[^"";]*""?;\s*requirement = )(\{[^}]*\})", RegexOptions.IgnoreCase);
+
+            string pinned = null;
+            foreach (Match reference in references.Matches(text))
+            {
+                var found = Regex.Match(reference.Groups[2].Value, @"\bversion = ""?([^"";]+)""?;");
+                if (found.Success && found.Groups[1].Value == version)
+                {
+                    pinned = reference.Groups[2].Value;
+                    break;
+                }
+            }
+            if (pinned == null) return;
+
+            var stale = 0;
+            var aligned = references.Replace(text, reference =>
+            {
+                if (reference.Groups[2].Value == pinned) return reference.Value;
+                stale++;
+                return reference.Groups[1].Value + pinned;
+            });
+            if (stale == 0) return;
+
+            File.WriteAllText(projectPath, aligned);
+            UnityEngine.Debug.Log(LogPrefix + "Set " + stale + " reference(s) to the adapter's Swift package, left by an earlier " +
+                "export, to version " + version + ".");
+        }
+
+        // The adapter version in the package's VelocityAdsGmaDependencies.xml, installed in Assets or by Package Manager.
+        private static string PinnedAdapterPackageVersion()
+        {
+            foreach (var guid in AssetDatabase.FindAssets(Path.GetFileNameWithoutExtension(DependenciesFile), new[] { "Assets", "Packages" }))
+            {
+                var assetPath = AssetDatabase.GUIDToAssetPath(guid);
+                if (!assetPath.EndsWith("/Editor/" + DependenciesFile, StringComparison.Ordinal)) continue;
+
+                var document = new XmlDocument();
+                document.Load(Path.GetFullPath(assetPath));
+                foreach (XmlElement package in document.GetElementsByTagName("remoteSwiftPackage"))
+                {
+                    if (package.GetAttribute("url").IndexOf(AdapterPackageUrl, StringComparison.OrdinalIgnoreCase) >= 0)
+                        return package.GetAttribute("version");
+                }
+            }
+            return null;
         }
 
         private static void CheckAdapterPackage(string buildPath)

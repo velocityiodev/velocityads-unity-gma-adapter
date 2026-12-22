@@ -55,6 +55,15 @@ Or add this line to `dependencies` in `Packages/manifest.json`:
 "io.velocity.ads.gma-adapter": "https://github.com/velocityiodev/velocityads-unity-gma-adapter.git?path=Assets/VelocityAdsGmaAdapter#0.14.0.0"
 ```
 
+### Updating
+
+Update the package the way you installed it:
+
+- `.unitypackage`: import the new version's `.unitypackage`. It replaces the files under `Assets/VelocityAdsGmaAdapter/`.
+- Git URL: change the version after `#` in the `io.velocity.ads.gma-adapter` line of `Packages/manifest.json`.
+
+Then build as usual. On iOS you can export with **Append** over a project exported with an earlier version: the package sets the adapter's Swift package in the Xcode project to the new version.
+
 ### Android setup
 
 No setup is needed. When you build, the External Dependency Manager adds `io.velocity:gma-mediation` to `Assets/Plugins/Android/mainTemplate.gradle`. If the project has no main Gradle template, it creates one first. To see the dependency before building, choose **Assets > External Dependency Manager > Android Resolver > Force Resolve**.
@@ -70,6 +79,7 @@ If the template still does not declare the adapter when the build starts, the bu
 When you build for iOS, the package does the following:
 
 - It adds the Velocity Ads GMA adapter's Swift package to the `UnityFramework` target, next to Google Mobile Ads, at the exact version that the Unity package pins. The External Dependency Manager embeds the Velocity Ads SDK framework in the app.
+- On an **Append** export over an earlier export, it sets every reference to the adapter's Swift package to the pinned version. The External Dependency Manager adds the package again on each export and leaves the older reference, and Xcode cannot resolve two versions of one package.
 - It adds Velocity's ad network IDs to `Info.plist`, under `SKAdNetworkItems` and `AdNetworkIdentifiers`. IDs that are already there are kept and not added twice. See [SKAdNetwork](https://docs.velocity.io/ios/skadnetwork).
 - It stops the build with a message if the External Dependency Manager is older than 2.2.0, or if the Xcode project does not reference the adapter, for example because Swift Package Manager Integration is off.
 
