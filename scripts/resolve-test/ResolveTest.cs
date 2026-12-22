@@ -317,7 +317,6 @@ public static class ResolveTest
         return false;
     }
 
-    // The Velocity adapter lines in mainTemplate.gradle: true when there is exactly one, the expected one.
     // Google's EDM4U draws its dialogs with IMGUI, which has no button to send an event to. This does what
     // DialogWindow.RenderOptionButtons does on a click, with the option the dialog proposes.
     private static void AnswerEdm4uDialog(EditorWindow window)
@@ -332,6 +331,7 @@ public static class ResolveTest
         window.Close();
     }
 
+    // The Velocity adapter lines in mainTemplate.gradle: true when there is exactly one, the expected one.
     private static bool TemplateDeclaresOnly(out string found)
     {
         var spec = Env("RESOLVE_EXPECT_SPEC");

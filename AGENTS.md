@@ -50,12 +50,15 @@ Assets/VelocityAdsGmaAdapter/                 # the package; same tree for both 
 └── Editor/
     ├── VelocityAdsGmaDependencies.xml        # native dependencies, pinned to exact versions
     ├── VelocityAdsGmaIosPostProcessor.cs     # iOS: EDM version and setup checks, ad network IDs
-    ├── VelocityAdsGmaAndroidPreProcessor.cs  # Android: requires the custom main Gradle template
+    ├── VelocityAdsGmaAndroidPreProcessor.cs  # Android: checks the main Gradle template
     ├── VelocityAdsAdNetworkIds.cs            # SKAdNetwork and AdAttributionKit IDs
     └── VelocityAds.GmaAdapter.Editor.asmdef  # Editor-only assembly
 scripts/pack-unitypackage.sh                  # builds the .unitypackage; --check validates .meta files
+scripts/check-versions.py                     # checks that every version in the repo agrees
+scripts/resolve-test/                         # builds clean Unity projects with the package and checks them
 .github/workflows/tests.yml                   # static checks on PRs
-.github/workflows/release.yml                 # validate → pack → tag + GitHub Release
+.github/workflows/resolve-matrix.yml          # runs scripts/resolve-test on PRs, weekly and before a release
+.github/workflows/release.yml                 # validate → pack + resolve matrix → tag + GitHub Release
 ```
 
 ---
@@ -81,7 +84,7 @@ The release version has 4 segments: `<sdkMajor>.<sdkMinor>.<sdkPatch>.<unityBuil
 - `package.json` uses the encoded form, because Package Manager accepts 3 segments only: each segment is zero-padded to 2 digits and concatenated (`0.14.0.0` → `140000.0.0`).
 - The git tag, GitHub Release and `.unitypackage` name use the 4-segment form.
 
-A version bump touches `package.json` (version and description), `VelocityAdsGmaDependencies.xml`, the top `CHANGELOG.md` entry, and the README compatibility table and git URLs. `tests.yml` checks that they agree.
+A version bump touches `package.json` (version), `VelocityAdsGmaDependencies.xml`, the top `CHANGELOG.md` entry, and the README compatibility table and git URLs. `tests.yml` checks that they agree.
 
 ---
 
@@ -92,7 +95,13 @@ scripts/pack-unitypackage.sh --check                  # .meta files
 scripts/pack-unitypackage.sh build/test.unitypackage  # pack
 ```
 
-There are no Unity builds in CI. Before a release, build a project that has the Google Mobile Ads plugin and this package installed, for Android and iOS on the minimum and the newest supported Unity LTS, and show an interstitial, a rewarded and a banner ad on a real device for each platform.
+CI builds clean Unity projects with this package (`.github/workflows/resolve-matrix.yml`): it resolves the native dependencies on Android and iOS, builds, and on iOS launches the app in the Simulator. To run one job locally:
+
+```bash
+scripts/resolve-test/resolve-test.sh --hosts gma --channel unitypackage --platform android
+```
+
+CI does not show ads. Before a release, build a project that has the Google Mobile Ads plugin and this package installed, for Android and iOS on the minimum and the newest supported Unity LTS, and show an interstitial, a rewarded and a banner ad on a real device for each platform.
 
 ---
 
