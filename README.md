@@ -115,7 +115,7 @@ The adapter initializes the Velocity Ads SDK when Google Mobile Ads initializes 
 | The iOS build stops with "iOS builds need Unity's External Dependency Manager … 2.2.0 or later" | Update **External Dependency Manager** in **Window > Package Manager**. Older versions do not embed the Velocity Ads SDK framework, so the app cannot launch. Google's `.unitypackage` installs an older version, on first import and again with plugin updates that need a different one. |
 | The iOS build stops with "does not reference the Velocity Ads GMA adapter's Swift package" | Turn on **Swift Package Manager Integration** (see iOS setup), then check the Console for resolver errors. |
 | Unity warns about duplicate assets or GUIDs | The package is installed twice. Keep either `Assets/VelocityAdsGmaAdapter/` or the Package Manager entry, not both. |
-| Ad Inspector does not show Velocity Ads, or the `MobileAds.Initialize` status map does not list the adapter | Check the class names in the AdMob custom event. On Android, check that `io.velocity:gma-mediation` appears in `Assets/Plugins/Android/mainTemplate.gradle` after **Force Resolve**. |
+| Ad Inspector's adapter list does not show the Velocity Ads custom event | Check the class names in the AdMob custom event. On Android, check that `io.velocity:gma-mediation` appears in `Assets/Plugins/Android/mainTemplate.gradle` after **Force Resolve**. |
 
 ## License
 
