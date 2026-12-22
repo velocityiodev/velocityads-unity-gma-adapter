@@ -1,8 +1,9 @@
 name: CI – Resolve matrix
 
 # Builds clean Unity projects with the host ad plugins and this package, through both install
-# channels, and checks that the native dependencies resolve on Android and iOS. See
-# scripts/resolve-test/resolve-test.sh for what each leg checks.
+# channels, and checks that the native dependencies resolve on Android and iOS. Extra jobs cover an
+# update from the previous version, and the install and update done in the Editor window with the
+# Editor's own tools. See scripts/resolve-test/resolve-test.sh for what each job checks.
 #
 # Pull requests test the minimum supported host plugins. The weekly run tests the latest ones,
 # because a new MAX plugin, Google Mobile Ads plugin or dependency manager release can break
@@ -17,16 +18,28 @@ env:
   HOSTS: '["gma", "max+gma"]'
   # The combination for the iOS Swift Package Manager negative test.
   NEGATIVE_HOSTS: gma
-  # Extra jobs: Google Mobile Ads installed from Google's .unitypackage, which pins an External
-  # Dependency Manager older than this package's iOS minimum. "pinned" keeps the plugin's version
-  # (Android must build; iOS must stop with the package's message), "updated" updates it to the
-  # latest, as the README tells publishers to.
+  # Extra jobs, one matrix entry each. "variant" names the job, "slug" its logs artifact. Keys:
+  #   gma_from: unitypackage  Google Mobile Ads from Google's .unitypackage, which pins an External
+  #                           Dependency Manager older than this package's iOS minimum. edm "pinned"
+  #                           keeps the plugin's version (Android must build; iOS must stop with the
+  #                           package's message); "updated" updates it, as the README tells publishers.
+  #   update: true            install the previous version first, then update (--upgrade-from)
+  #   editor: true            install or update in the Editor window, with the Editor's tools (--editor)
   EXTRA_JOBS: |
     [
-      {"platform": "android", "hosts": "gma", "channel": "unitypackage", "gma_from": "unitypackage", "edm": "pinned"},
-      {"platform": "ios", "hosts": "gma", "channel": "unitypackage", "gma_from": "unitypackage", "edm": "pinned"},
-      {"platform": "ios", "hosts": "gma", "channel": "unitypackage", "gma_from": "unitypackage", "edm": "updated"}
+      {"platform": "android", "hosts": "gma", "channel": "unitypackage", "gma_from": "unitypackage", "edm": "pinned", "variant": "GMA .unitypackage · EDM pinned", "slug": "gma-unitypackage-edm-pinned"},
+      {"platform": "ios", "hosts": "gma", "channel": "unitypackage", "gma_from": "unitypackage", "edm": "pinned", "variant": "GMA .unitypackage · EDM pinned", "slug": "gma-unitypackage-edm-pinned"},
+      {"platform": "ios", "hosts": "gma", "channel": "unitypackage", "gma_from": "unitypackage", "edm": "updated", "variant": "GMA .unitypackage · EDM updated", "slug": "gma-unitypackage-edm-updated"},
+      {"platform": "android", "hosts": "gma", "channel": "unitypackage", "update": true, "variant": "update", "slug": "update"},
+      {"platform": "ios", "hosts": "gma", "channel": "unitypackage", "update": true, "variant": "update", "slug": "update"},
+      {"platform": "android", "hosts": "gma", "channel": "git", "update": true, "variant": "update", "slug": "update"},
+      {"platform": "ios", "hosts": "gma", "channel": "git", "update": true, "variant": "update", "slug": "update"},
+      {"platform": "android", "hosts": "gma", "channel": "unitypackage", "editor": true, "update": true, "variant": "Editor window · update", "slug": "editor-update"},
+      {"platform": "android", "hosts": "gma", "channel": "git", "editor": true, "variant": "Editor window", "slug": "editor"}
     ]
+  # The version update jobs start from: the newest release tag older than this version, or this
+  # version of the native adapters when the repo has no such tag yet.
+  UPDATE_FROM_FALLBACK: 0.13.0.0
 
 on:
   pull_request:
@@ -77,6 +90,7 @@ jobs:
       run: ${{ steps.setup.outputs.run }}
       hosts: ${{ steps.setup.outputs.hosts }}
       include: ${{ steps.setup.outputs.include }}
+      update_from: ${{ steps.setup.outputs.update_from }}
       unity_version: ${{ steps.setup.outputs.unity_version }}
       max_plugin: ${{ steps.setup.outputs.max_plugin }}
       gma_plugin: ${{ steps.setup.outputs.gma_plugin }}
@@ -101,9 +115,20 @@ jobs:
             echo "hosts=$HOSTS"
             # The negative test and the extra jobs, as one list for the matrix's include.
             echo "include=$(jq -cn --arg hosts "$NEGATIVE_HOSTS" --argjson extra "$EXTRA_JOBS" \
-              '[{platform: "ios", hosts: $hosts, channel: "unitypackage", gma_from: "openupm", spm_off: true}] + $extra')"
+              '[{platform: "ios", hosts: $hosts, channel: "unitypackage", spm_off: true, variant: "SPM off", slug: "spm-off"}] + $extra')"
             echo "unity_version=${UNITY_VERSION_INPUT:-6000.3.30f1}"
           } >> "$GITHUB_OUTPUT"
+          if [ -d "Assets/${PACKAGE_NAME}" ]; then
+            current=$(grep -ho 'mediation:\[[0-9.]*\]' Assets/"${PACKAGE_NAME}"/Editor/*Dependencies.xml | tr -d '[]' | cut -d: -f2)
+            update_from=$(git ls-remote --tags --refs origin | sed 's#.*refs/tags/##' | python3 -I -c '
+          import re, sys
+          v = lambda t: [int(x) for x in t.split(".")]
+          current, fallback = sys.argv[1], sys.argv[2]
+          older = [t for t in sys.stdin.read().split() if re.fullmatch(r"\d+(\.\d+){3}", t) and v(t) < v(current)]
+          print(max(older, key=v) if older else fallback)' "$current" "$UPDATE_FROM_FALLBACK")
+            echo "update_from=$update_from" >> "$GITHUB_OUTPUT"
+            echo "Update jobs: $update_from to $current"
+          fi
           if [ "$EVENT" = schedule ] || [ "$HOST_PLUGINS" = latest ]; then
             printf 'max_plugin=latest\ngma_plugin=latest\nunity_edm=latest\n' >> "$GITHUB_OUTPUT"
           else
@@ -126,7 +151,7 @@ jobs:
           fi
 
   resolve:
-    name: ${{ matrix.platform }} · ${{ matrix.hosts }} · ${{ matrix.channel }}${{ matrix.gma_from == 'unitypackage' && ' · GMA .unitypackage' || '' }}${{ matrix.edm && format(' · EDM {0}', matrix.edm) || '' }}${{ matrix.spm_off && ' · SPM off' || '' }}
+    name: ${{ matrix.platform }} · ${{ matrix.hosts }} · ${{ matrix.channel }}${{ matrix.variant && format(' · {0}', matrix.variant) || '' }}
     needs: setup
     if: needs.setup.outputs.run == 'true'
     # Public repository: GitHub-hosted runners. iOS legs need macOS for Xcode and the iOS Simulator.
@@ -138,10 +163,9 @@ jobs:
         platform: [android, ios]
         hosts: ${{ fromJSON(needs.setup.outputs.hosts) }}
         channel: [unitypackage, git]
-        spm_off: [false]
-        # The base jobs install Google Mobile Ads from OpenUPM; the extra jobs set another value, so
-        # include adds them as new jobs instead of merging them into a base job.
-        gma_from: [openupm]
+        # The base jobs have no variant; every extra job sets one, so include adds it as a new job
+        # instead of merging it into a base job.
+        variant: ['']
         include: ${{ fromJSON(needs.setup.outputs.include) }}
 
     steps:
@@ -174,6 +198,18 @@ jobs:
           username: ${{ secrets.UNITY_EMAIL }}
           password: ${{ secrets.UNITY_PASSWORD }}
 
+      # The Editor window jobs run the Editor with a display; on Linux, a virtual one.
+      - name: Install a virtual display
+        if: matrix.editor && runner.os == 'Linux'
+        run: command -v xvfb-run || { sudo apt-get update && sudo apt-get install -y xvfb; }
+
+      # The update jobs start from the release tag, when there is one.
+      - name: Fetch the previous release
+        if: matrix.update
+        env:
+          UPDATE_FROM: ${{ needs.setup.outputs.update_from }}
+        run: git fetch --depth=1 origin "refs/tags/$UPDATE_FROM:refs/tags/$UPDATE_FROM" || echo "No tag $UPDATE_FROM"
+
       - name: Resolve and build
         env:
           UNITY: ${{ steps.unity.outputs.unity-editor-path }}
@@ -185,8 +221,11 @@ jobs:
           CHANNEL: ${{ matrix.channel }}
           PLATFORM: ${{ matrix.platform }}
           SPM_OFF: ${{ matrix.spm_off }}
-          GMA_FROM: ${{ matrix.gma_from }}
+          GMA_FROM: ${{ matrix.gma_from || 'openupm' }}
+          MAX_FROM: ${{ matrix.max_from || 'unitypackage' }}
           EDM_MODE: ${{ matrix.edm }}
+          UPDATE_FROM: ${{ matrix.update && needs.setup.outputs.update_from || '' }}
+          EDITOR: ${{ matrix.editor }}
         run: |
           set -euo pipefail
           case "$EDM_MODE" in
@@ -194,15 +233,17 @@ jobs:
             updated) UNITY_EDM_VERSION=latest ;;   # what the README tells publishers to do
           esac
           export UNITY_EDM_VERSION
-          args=(--hosts "$HOSTS_ARG" --channel "$CHANNEL" --platform "$PLATFORM" --gma-from "$GMA_FROM" --work "$RUNNER_TEMP/resolve-test")
+          args=(--hosts "$HOSTS_ARG" --channel "$CHANNEL" --platform "$PLATFORM" --gma-from "$GMA_FROM" --max-from "$MAX_FROM" --work "$RUNNER_TEMP/resolve-test")
           if [ "$SPM_OFF" = true ]; then args+=(--spm-off); fi
+          if [ -n "$UPDATE_FROM" ]; then args+=(--upgrade-from "$UPDATE_FROM"); fi
+          if [ "$EDITOR" = true ]; then args+=(--editor); fi
           scripts/resolve-test/resolve-test.sh "${args[@]}"
 
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: logs-${{ matrix.platform }}-${{ matrix.hosts == 'max+gma' && 'max-gma' || matrix.hosts }}-${{ matrix.channel }}${{ matrix.gma_from == 'unitypackage' && '-gma-unitypackage' || '' }}${{ matrix.edm && format('-edm-{0}', matrix.edm) || '' }}${{ matrix.spm_off && '-spm-off' || '' }}
+          name: logs-${{ matrix.platform }}-${{ matrix.hosts == 'max+gma' && 'max-gma' || matrix.hosts }}-${{ matrix.channel }}${{ matrix.slug && format('-{0}', matrix.slug) || '' }}
           path: ${{ runner.temp }}/resolve-test/logs
           retention-days: 7
           if-no-files-found: ignore
